@@ -111,6 +111,30 @@
 #define SPI_CR2_SSOE					(0x1U << 2U)		/*!< NSS output enable (master, hardware NSS)     */
 #define SPI_CR2_FRXTH					(0x1U << 12U)		/*!< RXNE is set when 8 bits are in the Rx FIFO   */
 
+/*
+ *	SPIx_SR Bit Definitions
+ *	RM0440 42.9.3 SPIx_SR (Address Offset = 0x08)
+ */
+
+#define SPI_SR_RXNE						(0x1U << 0U)		/*!< Rx FIFO is not empty                         */
+#define SPI_SR_TXE						(0x1U << 1U)		/*!< Tx FIFO has room for new data                */
+#define SPI_SR_OVR						(0x1U << 6U)		/*!< Overrun: received data was lost              */
+#define SPI_SR_BSY						(0x1U << 7U)		/*!< SPI is busy with a transfer                  */
+#define SPI_SR_FRLVL					(0x3U << 9U)		/*!< Rx FIFO level, 0 = empty                     */
+#define SPI_SR_FTLVL					(0x3U << 11U)		/*!< Tx FIFO level, 0 = empty                     */
+
+
+/*
+ *	SPIx_DR Access Macros
+ *	The access size selects how many bytes go into / come out of the FIFO:
+ *	8-bit access = 1 byte, 16-bit access = 2 bytes.
+ */
+
+#define SPI_DR_OFFSET					(0x0CU)
+
+#define SPI_DR_8BIT(__SPIx__)			(*(__IO uint8_t  *)((uint32_t)(__SPIx__) + SPI_DR_OFFSET))
+#define SPI_DR_16BIT(__SPIx__)			(*(__IO uint16_t *)((uint32_t)(__SPIx__) + SPI_DR_OFFSET))
+
 
 /*
  *	SPI User Configuration Structure
@@ -148,6 +172,8 @@ typedef struct
  */
 
 void SPI_Init(SPI_HandleTypeDef_t *SPI_Handle);
+void SPI_PeriphCmd(SPI_HandleTypeDef_t *SPI_Handle, FunctionalState_t stateOfSPI);
+void SPI_TransmitData(SPI_HandleTypeDef_t *SPI_Handle, uint8_t *pData, uint16_t sizeOfData);
 
 
 #endif /* SPI_H_ */

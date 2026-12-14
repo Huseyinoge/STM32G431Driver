@@ -130,6 +130,9 @@ static void SPI2_Example_Init(void)
 	SPI2_Handle.Init.SSM       = SPI_SSM_ENABLE;			/* Chip select is driven by software (any GPIO) */
 	SPI2_Handle.Init.DataSize  = SPI_DATASIZE_8BIT;
 	SPI_Init(&SPI2_Handle);
+
+	/* 4- Enable SPI2 */
+	SPI_PeriphCmd(&SPI2_Handle, ENABLE);
 }
 
 /*

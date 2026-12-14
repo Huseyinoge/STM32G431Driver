@@ -34,6 +34,19 @@
 #define UNUSED(x)						((void)(x))
 
 
+/*
+ *  Enable / Disable State
+ *
+ */
+
+typedef enum
+{
+	DISABLE = 0x0U,
+	ENABLE  = !DISABLE
+
+}FunctionalState_t;
+
+
 
 
 

@@ -1,0 +1,6 @@
+# Build outputs (CubeIDE regenerates them)
+Debug/
+Release/
+
+# ST reference manual: download it from st.com (see README)
+Docs/*.pdf

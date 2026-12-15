@@ -109,6 +109,8 @@
 #define SPI_CR1_SPE						(0x1U << 6U)		/*!< SPI enable                                   */
 #define SPI_CR1_SSI						(0x1U << 8U)		/*!< Internal slave select (used when SSM = 1)    */
 #define SPI_CR2_SSOE					(0x1U << 2U)		/*!< NSS output enable (master, hardware NSS)     */
+#define SPI_CR2_RXNEIE					(0x1U << 6U)		/*!< Interrupt when RXNE = 1                      */
+#define SPI_CR2_TXEIE					(0x1U << 7U)		/*!< Interrupt when TXE = 1                       */
 #define SPI_CR2_FRXTH					(0x1U << 12U)		/*!< RXNE is set when 8 bits are in the Rx FIFO   */
 
 /*
@@ -137,6 +139,13 @@
 
 
 /*
+ *	Dummy frame, sent by SPI_ReceiveData() to generate the clock
+ */
+
+#define SPI_DUMMY_DATA					(0xFFFFU)
+
+
+/*
  *	SPI User Configuration Structure
  *
  */
@@ -158,10 +167,30 @@ typedef struct
 
 
 
+/*
+ *	SPI Function Status
+ *
+ */
+
+typedef enum
+{
+	SPI_OK    = 0x0U,		/*!< Transfer started                                  */
+	SPI_BUSY  = 0x1U,		/*!< The previous interrupt transfer is not finished   */
+	SPI_ERROR = 0x2U		/*!< Size is 0, or odd while the data size is > 8 bits */
+
+}SPI_Status_t;
+
+
 typedef struct
 {
 	SPI_TypeDef_t *Instance;
 	SPI_InitTypeDef_t Init;
+
+	/* Used by the interrupt transfer, do not write them in the application */
+	uint8_t *pTxData;			/*!< Next data to send, 0 : dummy data is sent            */
+	uint8_t *pRxData;			/*!< Next address to store, 0 : received data is discarded */
+	__IO uint16_t Remaining;	/*!< Number of bytes that are not received yet            */
+	__IO uint8_t Busy;			/*!< 1 : interrupt transfer is in progress                */
 
 }SPI_HandleTypeDef_t;
 
@@ -174,6 +203,11 @@ typedef struct
 void SPI_Init(SPI_HandleTypeDef_t *SPI_Handle);
 void SPI_PeriphCmd(SPI_HandleTypeDef_t *SPI_Handle, FunctionalState_t stateOfSPI);
 void SPI_TransmitData(SPI_HandleTypeDef_t *SPI_Handle, uint8_t *pData, uint16_t sizeOfData);
+void SPI_ReceiveData(SPI_HandleTypeDef_t *SPI_Handle, uint8_t *pData, uint16_t sizeOfData);
+void SPI_TransmitReceive(SPI_HandleTypeDef_t *SPI_Handle, uint8_t *pTxData, uint8_t *pRxData, uint16_t sizeOfData);
+
+SPI_Status_t SPI_TransmitReceive_IT(SPI_HandleTypeDef_t *SPI_Handle, uint8_t *pTxData, uint8_t *pRxData, uint16_t sizeOfData);
+void SPI_IRQHandler(SPI_HandleTypeDef_t *SPI_Handle);
 
 
 #endif /* SPI_H_ */

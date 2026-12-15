@@ -163,3 +163,237 @@ void SPI_TransmitData(SPI_HandleTypeDef_t *SPI_Handle, uint8_t *pData, uint16_t 
 	tempValue = SPIx->SR;
 	UNUSED(tempValue);
 }
+
+
+/**
+  * @brief  SPI_TransferFrame, sends one frame and returns the frame received at the same time
+  *
+  * @note   Used only inside this file. One frame is read for every frame written, so the
+  *         Rx FIFO (4 bytes) can not overflow.
+  *
+  * @retval Received frame
+  */
+static uint16_t SPI_TransferFrame(SPI_HandleTypeDef_t *SPI_Handle, uint16_t txFrame)
+{
+	SPI_TypeDef_t *SPIx = SPI_Handle->Instance;
+
+	while(READ_BIT(SPIx->SR, SPI_SR_TXE) == 0U);				/* Wait for room in the Tx FIFO */
+
+	if(SPI_Handle->Init.DataSize <= SPI_DATASIZE_8BIT)
+	{
+		SPI_DR_8BIT(SPIx) = (uint8_t)txFrame;
+		while(READ_BIT(SPIx->SR, SPI_SR_RXNE) == 0U);			/* Wait for the received frame */
+		return SPI_DR_8BIT(SPIx);
+	}
+
+	SPI_DR_16BIT(SPIx) = txFrame;
+	while(READ_BIT(SPIx->SR, SPI_SR_RXNE) == 0U);				/* Wait for the received frame */
+	return SPI_DR_16BIT(SPIx);
+}
+
+
+/**
+  * @brief  SPI_TransmitReceive, sends and receives data at the same time (full-duplex)
+  *
+  * @param  SPI_Handle = Handle with the SPI instance and configuration    @ref SPI_HandleTypeDef_t
+  * @param  pTxData    = Address of the data to send
+  * @param  pRxData    = Address where the received data is stored
+  * @param  sizeOfData = Number of bytes to send and receive
+  *
+  * @note   The SPI must be configured as SPI_BUS_FULL_DUPLEX and enabled.
+  *         The function blocks (polling) until all data is transferred.
+  *
+  *         Data size <= 8 bits : 1 byte per frame.
+  *         Data size  > 8 bits : 2 bytes per frame (low byte first), sizeOfData must be even.
+  *
+  * @retval None
+  */
+void SPI_TransmitReceive(SPI_HandleTypeDef_t *SPI_Handle, uint8_t *pTxData, uint8_t *pRxData, uint16_t sizeOfData)
+{
+	uint16_t frame;
+
+	if(SPI_Handle->Init.DataSize <= SPI_DATASIZE_8BIT)
+	{
+		while(sizeOfData > 0U)
+		{
+			*pRxData = (uint8_t)SPI_TransferFrame(SPI_Handle, *pTxData);
+			pTxData++;
+			pRxData++;
+			sizeOfData--;
+		}
+	}
+	else
+	{
+		while(sizeOfData > 1U)
+		{
+			frame = (uint16_t)(pTxData[0] | ((uint16_t)pTxData[1] << 8U));
+			frame = SPI_TransferFrame(SPI_Handle, frame);
+			pRxData[0] = (uint8_t)frame;						/* Low byte  */
+			pRxData[1] = (uint8_t)(frame >> 8U);				/* High byte */
+			pTxData += sizeof(uint16_t);
+			pRxData += sizeof(uint16_t);
+			sizeOfData -= sizeof(uint16_t);
+		}
+	}
+
+	while(READ_BIT(SPI_Handle->Instance->SR, SPI_SR_BSY) != 0U);	/* Chip select can be released after this */
+}
+
+
+/**
+  * @brief  SPI_ReceiveData, receives data over SPI
+  *
+  * @param  SPI_Handle = Handle with the SPI instance and configuration    @ref SPI_HandleTypeDef_t
+  * @param  pData      = Address where the received data is stored
+  * @param  sizeOfData = Number of bytes to receive
+  *
+  * @note   The master generates the clock only while it sends, so one dummy frame
+  *         (SPI_DUMMY_DATA) is sent for every frame to be received.
+  *         The other rules are the same as SPI_TransmitReceive().
+  *
+  * @retval None
+  */
+void SPI_ReceiveData(SPI_HandleTypeDef_t *SPI_Handle, uint8_t *pData, uint16_t sizeOfData)
+{
+	uint16_t frame;
+
+	if(SPI_Handle->Init.DataSize <= SPI_DATASIZE_8BIT)
+	{
+		while(sizeOfData > 0U)
+		{
+			*pData = (uint8_t)SPI_TransferFrame(SPI_Handle, SPI_DUMMY_DATA);
+			pData++;
+			sizeOfData--;
+		}
+	}
+	else
+	{
+		while(sizeOfData > 1U)
+		{
+			frame = SPI_TransferFrame(SPI_Handle, SPI_DUMMY_DATA);
+			pData[0] = (uint8_t)frame;							/* Low byte  */
+			pData[1] = (uint8_t)(frame >> 8U);					/* High byte */
+			pData += sizeof(uint16_t);
+			sizeOfData -= sizeof(uint16_t);
+		}
+	}
+
+	while(READ_BIT(SPI_Handle->Instance->SR, SPI_SR_BSY) != 0U);	/* Chip select can be released after this */
+}
+
+
+/**
+  * @brief  SPI_TransmitReceive_IT, starts an interrupt transfer and returns immediately
+  *
+  * @param  SPI_Handle = Handle with the SPI instance and configuration    @ref SPI_HandleTypeDef_t
+  * @param  pTxData    = Address of the data to send,               0 : only receive (dummy data is sent)
+  * @param  pRxData    = Address where the received data is stored, 0 : only send (received data is discarded)
+  * @param  sizeOfData = Number of bytes to transfer (even if the data size is > 8 bits)
+  *
+  * @note   Before calling : the SPI must be full-duplex and enabled, the interrupt must be enabled
+  *         with NVIC_EnableIRQ(SPIx_IRQn) and SPIx_IRQHandler() must call SPI_IRQHandler().
+  *
+  *         The transfer is finished when SPI_Handle->Busy = 0. Until then the arrays must stay
+  *         valid and the blocking SPI functions must not be called with the same SPI.
+  *
+  * @retval SPI_OK, SPI_BUSY or SPI_ERROR
+  */
+SPI_Status_t SPI_TransmitReceive_IT(SPI_HandleTypeDef_t *SPI_Handle, uint8_t *pTxData, uint8_t *pRxData, uint16_t sizeOfData)
+{
+	if(SPI_Handle->Busy != 0U)
+	{
+		return SPI_BUSY;
+	}
+
+	if((sizeOfData == 0U) || ((SPI_Handle->Init.DataSize > SPI_DATASIZE_8BIT) && ((sizeOfData & 0x1U) != 0U)))
+	{
+		return SPI_ERROR;
+	}
+
+	SPI_Handle->pTxData   = pTxData;
+	SPI_Handle->pRxData   = pRxData;
+	SPI_Handle->Remaining = sizeOfData;
+	SPI_Handle->Busy      = 1;
+
+	/* TXE is already 1 (Tx FIFO is empty), so the first interrupt comes immediately */
+	SET_BIT(SPI_Handle->Instance->CR2, SPI_CR2_TXEIE | SPI_CR2_RXNEIE);
+
+	return SPI_OK;
+}
+
+
+/**
+  * @brief  SPI_IRQHandler, handles the TXE and RXNE interrupts of the transfer started with
+  *         SPI_TransmitReceive_IT()
+  *
+  * @param  SPI_Handle = Handle of the SPI that generated the interrupt
+  *
+  * @note   Must be called from SPI1_IRQHandler(), SPI2_IRQHandler() or SPI3_IRQHandler().
+  *
+  *         TXE  : writes one frame, then turns itself off (TXEIE = 0).
+  *         RXNE : reads the answer, then turns TXEIE on again if there is more data.
+  *         Only one frame is on the way at any time, so the Rx FIFO can not overflow.
+  *
+  * @retval None
+  */
+void SPI_IRQHandler(SPI_HandleTypeDef_t *SPI_Handle)
+{
+	SPI_TypeDef_t *SPIx = SPI_Handle->Instance;
+	uint32_t is16Bit = (SPI_Handle->Init.DataSize > SPI_DATASIZE_8BIT);
+	uint16_t frame;
+
+	/* 1- RXNE : a frame was received */
+	if((READ_BIT(SPIx->CR2, SPI_CR2_RXNEIE) != 0U) && (READ_BIT(SPIx->SR, SPI_SR_RXNE) != 0U))
+	{
+		frame = is16Bit ? SPI_DR_16BIT(SPIx) : SPI_DR_8BIT(SPIx);		/* Reading DR clears RXNE */
+
+		if(SPI_Handle->pRxData != 0)
+		{
+			*SPI_Handle->pRxData++ = (uint8_t)frame;					/* Low byte  */
+
+			if(is16Bit)
+			{
+				*SPI_Handle->pRxData++ = (uint8_t)(frame >> 8U);		/* High byte */
+			}
+		}
+
+		SPI_Handle->Remaining -= (is16Bit ? 2U : 1U);
+
+		if(SPI_Handle->Remaining > 0U)
+		{
+			SET_BIT(SPIx->CR2, SPI_CR2_TXEIE);							/* Send the next frame */
+		}
+		else
+		{
+			CLEAR_BIT(SPIx->CR2, SPI_CR2_TXEIE | SPI_CR2_RXNEIE);		/* Finished */
+			SPI_Handle->Busy = 0;
+		}
+	}
+
+	/* 2- TXE : the next frame can be written */
+	if((READ_BIT(SPIx->CR2, SPI_CR2_TXEIE) != 0U) && (READ_BIT(SPIx->SR, SPI_SR_TXE) != 0U))
+	{
+		frame = SPI_DUMMY_DATA;
+
+		if(SPI_Handle->pTxData != 0)
+		{
+			frame = *SPI_Handle->pTxData++;								/* Low byte  */
+
+			if(is16Bit)
+			{
+				frame |= (uint16_t)(*SPI_Handle->pTxData++ << 8U);		/* High byte */
+			}
+		}
+
+		CLEAR_BIT(SPIx->CR2, SPI_CR2_TXEIE);							/* Wait for the answer first */
+
+		if(is16Bit)
+		{
+			SPI_DR_16BIT(SPIx) = frame;
+		}
+		else
+		{
+			SPI_DR_8BIT(SPIx) = (uint8_t)frame;
+		}
+	}
+}

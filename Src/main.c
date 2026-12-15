@@ -18,6 +18,7 @@
 
 #include <stdint.h>
 #include "stm32g431xx.h"
+#include "Periph_Config.h"
 
 
 #if !defined(__SOFT_FP__) && defined(__ARM_FP)
@@ -29,110 +30,49 @@
  *	System clock after reset: HSI16 (16 MHz), no clock configuration needed.
  */
 
-#define LED_PIN						(5U)
-
 /*
- *	SPI2 handle : global, so the later send/receive functions can use it
+ *	SPI2 test data (random), expected on MOSI (PB15) in this order
  */
-SPI_HandleTypeDef_t SPI2_Handle;
+static uint8_t SPI2_TxData[] = {0xC7, 0xFA, 0xF5, 0x16, 0xB0, 0xE9, 0x2D, 0x86};
 
-static void LED_Test_Init(void);
-static void Button_Interrupt_Test(void);
-static void SPI2_Example_Init(void);
+static void Peripheral_Init(void);
+static void Delay(volatile uint32_t count);
 
 int main(void)
 {
-	LED_Test_Init();
-	Button_Interrupt_Test();
-	SPI2_Example_Init();
+	Peripheral_Init();
 
 	for(;;)
 	{
-		/* LD2 is toggled in EXTI15_10_IRQHandler */
+		SPI_TransmitData(&SPI2_Handle, SPI2_TxData, sizeof(SPI2_TxData));
+		Delay(10000);		/* Gap of about 6 ms, separates the packets on the logic analyzer */
 	}
 }
 
 /*
- *	@brief  Enables GPIOA clock and configures PA5 as push-pull output
- *			Ref. : RM0440, Section 9.4.1 (MODER), 9.4.2 (OTYPER), 9.4.4 (PUPDR)
+ *	@brief  Initializes all peripherals used by the application
+ *			Configuration structures : Periph_Config.h
  */
-static void LED_Test_Init(void)
+static void Peripheral_Init(void)
 {
-	RCC_GPIOA_CLK_ENABLE();
-
-	GPIOA->MODER   &= ~(0x3U << (LED_PIN * 2U));	/* Clear MODE5[1:0] (reset value is 11: analog) */
-	GPIOA->MODER   |=  (0x1U << (LED_PIN * 2U));	/* MODE5 = 01 : General purpose output mode */
-	GPIOA->OTYPER  &= ~(0x1U << LED_PIN);			/* OT5 = 0 : Push-pull */
-	GPIOA->PUPDR   &= ~(0x3U << (LED_PIN * 2U));	/* PUPD5 = 00 : No pull-up, no pull-down */
-}
-
-/*
- *	@brief  Configures the blue button (PC13) as an interrupt source (EXTI13)
- */
-static void Button_Interrupt_Test(void)
-{
-	GPIO_InitTypeDef_t GPIO_InitStruct = {0};
-	EXTI_InitTypeDef_t EXTI_InitStruct = {0};
-
-	RCC_GPIOC_CLK_ENABLE();
-	RCC_SYSCFG_CLK_ENABLE();
-
-	GPIO_InitStruct.pinNumber = GPIO_PIN_13;
-	GPIO_InitStruct.Mode      = GPIO_MODE_INPUT;
-	GPIO_InitStruct.PuPd      = GPIO_PUPD_NOPULL;
-	GPIO_Init(GPIOC, &GPIO_InitStruct);
-
-	EXTI_InitStruct.pinNumber  = EXTI_LINE_13;
-	EXTI_InitStruct.PortSource = EXTI_PORT_GPIOC;
-	EXTI_InitStruct.Mode       = EXTI_MODE_INTERRUPT;
-	EXTI_InitStruct.Trigger    = EXTI_TRIGGER_RISING;
-	EXTI_Init(&EXTI_InitStruct);
-
-	NVIC_SetPriority(EXTI15_10_IRQn, 5);
-	NVIC_EnableIRQ(EXTI15_10_IRQn);
-}
-
-/*
- *	@brief  Configures SPI2 as master, 1 MHz, mode 0 (CPOL = 0, CPHA = 0), 8-bit, MSB first
- *
- *			PB13 : SPI2_SCK    (Nucleo CN10 pin 30)
- *			PB14 : SPI2_MISO   (Nucleo CN10 pin 28)
- *			PB15 : SPI2_MOSI   (Nucleo CN10 pin 26)
- *			AF5 for these pins : check the "Alternate function" table in the STM32G431 datasheet.
- *
- *			Expected registers after the call (SFRs view): SPI2 CR1 = 0x35C, CR2 = 0x1700
- */
-static void SPI2_Example_Init(void)
-{
-	GPIO_InitTypeDef_t GPIO_InitStruct = {0};
-
-	/* 1- Clocks */
+	/* 1- Clocks (must be enabled before the init functions) */
 	RCC_GPIOB_CLK_ENABLE();
 	RCC_SPI2_CLK_ENABLE();
 
-	/* 2- Pins : alternate function */
-	GPIO_InitStruct.pinNumber = GPIO_PIN_13 | GPIO_PIN_14 | GPIO_PIN_15;
-	GPIO_InitStruct.Mode      = GPIO_MODE_AF;
-	GPIO_InitStruct.Otype     = GPIO_OTYPE_PP;
-	GPIO_InitStruct.PuPd      = GPIO_PUPD_NOPULL;
-	GPIO_InitStruct.Speed     = GPIO_SPEED_HIGH;
-	GPIO_InitStruct.Alternate = GPIO_AF5;
-	GPIO_Init(GPIOB, &GPIO_InitStruct);
+	/* 2- GPIO */
+	GPIO_Init(GPIOB, &SPI2_GPIO_Config);
 
-	/* 3- SPI configuration */
-	SPI2_Handle.Instance       = SPI2;
-	SPI2_Handle.Init.Mode      = SPI_MODE_MASTER;
-	SPI2_Handle.Init.BusConfig = SPI_BUS_FULL_DUPLEX;
-	SPI2_Handle.Init.BaudRate  = SPI_BAUDRATE_DIV16;		/* 16 MHz / 16 = 1 MHz */
-	SPI2_Handle.Init.CPOL      = SPI_CPOL_LOW;
-	SPI2_Handle.Init.CPHA      = SPI_CPHA_1EDGE;
-	SPI2_Handle.Init.FirstBit  = SPI_FIRSTBIT_MSB;
-	SPI2_Handle.Init.SSM       = SPI_SSM_ENABLE;			/* Chip select is driven by software (any GPIO) */
-	SPI2_Handle.Init.DataSize  = SPI_DATASIZE_8BIT;
+	/* 3- SPI */
 	SPI_Init(&SPI2_Handle);
-
-	/* 4- Enable SPI2 */
 	SPI_PeriphCmd(&SPI2_Handle, ENABLE);
+}
+
+/*
+ *	@brief  Simple blocking software delay
+ */
+static void Delay(volatile uint32_t count)
+{
+	while(count--);
 }
 
 /*

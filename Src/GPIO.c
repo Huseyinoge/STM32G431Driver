@@ -47,7 +47,7 @@ void GPIO_Init(GPIO_TypeDef_t *GPIOx, GPIO_InitTypeDef_t *GPIO_ConfigStruct)
 			{
 				tempValue = GPIOx->AFR[position >> 3U];
 				tempValue &= ~(0xFU << ((position & 0x7U) * 4U));
-				tempValue |=  ((GPIO_ConfigStruct->Alternate & 0xFU) << ((position & 0x7U) * 4U));
+				tempValue |=  ((GPIO_ConfigStruct->Alternate) << ((position & 0x7U) * 4U));
 				GPIOx->AFR[position >> 3U] = tempValue;
 			}
 

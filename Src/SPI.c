@@ -144,7 +144,7 @@ void SPI_TransmitData(SPI_HandleTypeDef_t *SPI_Handle, uint8_t *pData, uint16_t 
 			while(READ_BIT(SPIx->SR, SPI_SR_TXE) == 0U);		/* Wait for room in the Tx FIFO */
 
 			SPI_DR_16BIT(SPIx) = (uint16_t)(pData[0] | ((uint16_t)pData[1] << 8U));
-			pData += 2U;
+			pData += sizeof(uint16_t);
 			sizeOfData -= 2U;
 		}
 	}

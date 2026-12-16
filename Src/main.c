@@ -30,13 +30,7 @@
  *	System clock after reset: HSI16 (16 MHz), no clock configuration needed.
  */
 
-/*
- *	SPI2 test data (random), expected on MOSI (PB15) in this order
- */
-static uint8_t SPI2_TxData[] = {0xC7, 0xFA, 0xF5, 0x16, 0xB0, 0xE9, 0x2D, 0x86};
-
 static void Peripheral_Init(void);
-static void Delay(volatile uint32_t count);
 
 int main(void)
 {
@@ -44,14 +38,14 @@ int main(void)
 
 	for(;;)
 	{
-		SPI_TransmitData(&SPI2_Handle, SPI2_TxData, sizeof(SPI2_TxData));
-		Delay(10000);		/* Gap of about 6 ms, separates the packets on the logic analyzer */
+
 	}
 }
 
 /*
  *	@brief  Initializes all peripherals used by the application
- *			Configuration structures : Periph_Config.h
+ *			Configuration structures : Periph_Config.c
+ *			Interrupt handlers       : IRQ_Handlers.c
  */
 static void Peripheral_Init(void)
 {
@@ -65,24 +59,8 @@ static void Peripheral_Init(void)
 	/* 3- SPI */
 	SPI_Init(&SPI2_Handle);
 	SPI_PeriphCmd(&SPI2_Handle, ENABLE);
-}
 
-/*
- *	@brief  Simple blocking software delay
- */
-static void Delay(volatile uint32_t count)
-{
-	while(count--);
-}
-
-/*
- *	@brief  EXTI line 10-15 interrupt handler, runs when the button is pressed
- */
-void EXTI15_10_IRQHandler(void)
-{
-	if(READ_BIT(EXTI->PR1, EXTI_LINE_13) != 0U)
-	{
-		EXTI->PR1 = EXTI_LINE_13;			/* Clear the pending flag (write 1) */
-		GPIO_TogglePin(GPIOA, GPIO_PIN_5);	/* Toggle LD2 */
-	}
+	/* 4- SPI2 interrupt (used by SPI_TransmitReceive_IT) */
+	NVIC_SetPriority(SPI2_IRQn, 5);
+	NVIC_EnableIRQ(SPI2_IRQn);
 }

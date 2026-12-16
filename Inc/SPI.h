@@ -186,7 +186,7 @@ typedef struct
 	SPI_TypeDef_t *Instance;
 	SPI_InitTypeDef_t Init;
 
-	/* Used by the interrupt transfer, do not write them in the application */
+								/* Used by the interrupt transfer, do not write them in the application */
 	uint8_t *pTxData;			/*!< Next data to send, 0 : dummy data is sent            */
 	uint8_t *pRxData;			/*!< Next address to store, 0 : received data is discarded */
 	__IO uint16_t Remaining;	/*!< Number of bytes that are not received yet            */

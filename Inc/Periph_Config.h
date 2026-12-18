@@ -17,5 +17,8 @@
 extern GPIO_InitTypeDef_t  SPI2_GPIO_Config;		/*!< PB13 = SCK, PB14 = MISO, PB15 = MOSI */
 extern SPI_HandleTypeDef_t SPI2_Handle;				/*!< SPI2 master                          */
 
+extern GPIO_InitTypeDef_t  Button_GPIO_Config;		/*!< PC13 = blue button                   */
+extern EXTI_InitTypeDef_t  Button_EXTI_Config;		/*!< EXTI13, rising edge                  */
+
 
 #endif /* PERIPH_CONFIG_H_ */

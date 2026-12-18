@@ -46,3 +46,23 @@ SPI_HandleTypeDef_t SPI2_Handle =
 		.DataSize  = SPI_DATASIZE_8BIT
 	}
 };
+
+
+/*
+ *	Blue Button : PC13, 1 when pressed (pull-down is on the board)
+ */
+
+GPIO_InitTypeDef_t Button_GPIO_Config =
+{
+	.pinNumber = GPIO_PIN_13,
+	.Mode      = GPIO_MODE_INPUT,
+	.PuPd      = GPIO_PUPD_NOPULL
+};
+
+EXTI_InitTypeDef_t Button_EXTI_Config =
+{
+	.pinNumber  = EXTI_LINE_13,
+	.PortSource = EXTI_PORT_GPIOC,
+	.Mode       = EXTI_MODE_INTERRUPT,
+	.Trigger    = EXTI_TRIGGER_RISING
+};

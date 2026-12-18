@@ -350,6 +350,31 @@ static void SPI_ReceiveHelper_16Bits(SPI_HandleTypeDef_t *SPI_Handle)
 
 
 /**
+  * @brief  SPI_CloseISR, ends the interrupt transfer
+  *
+  * @note   Called in SPI_IRQHandler() after the last frame is received.
+  *         Busy is cleared last : when it is 0, a new transfer can be started safely.
+  *
+  * @retval None
+  */
+static void SPI_CloseISR(SPI_HandleTypeDef_t *SPI_Handle)
+{
+	/* 1- Turn off the interrupts, otherwise TXE would generate interrupts forever */
+	CLEAR_BIT(SPI_Handle->Instance->CR2, SPI_CR2_TXEIE | SPI_CR2_RXNEIE);
+
+	/* 2- Clear the transfer information */
+	SPI_Handle->pTxData       = 0;
+	SPI_Handle->pRxData       = 0;
+	SPI_Handle->Remaining     = 0;
+	SPI_Handle->TxISRFunction = 0;
+	SPI_Handle->RxISRFunction = 0;
+
+	/* 3- Ready for the next transfer (last) */
+	SPI_Handle->Busy = 0;
+}
+
+
+/**
   * @brief  SPI_TransmitReceive_IT, starts an interrupt transfer and returns immediately
   *
   * @param  SPI_Handle = Handle with the SPI instance and configuration    @ref SPI_HandleTypeDef_t
@@ -430,8 +455,7 @@ void SPI_IRQHandler(SPI_HandleTypeDef_t *SPI_Handle)
 		}
 		else
 		{
-			CLEAR_BIT(SPIx->CR2, SPI_CR2_TXEIE | SPI_CR2_RXNEIE);		/* Finished */
-			SPI_Handle->Busy = 0;
+			SPI_CloseISR(SPI_Handle);									/* Finished */
 		}
 	}
 

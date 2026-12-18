@@ -51,10 +51,13 @@ static void Peripheral_Init(void)
 {
 	/* 1- Clocks (must be enabled before the init functions) */
 	RCC_GPIOB_CLK_ENABLE();
+	RCC_GPIOC_CLK_ENABLE();
 	RCC_SPI2_CLK_ENABLE();
+	RCC_SYSCFG_CLK_ENABLE();
 
 	/* 2- GPIO */
 	GPIO_Init(GPIOB, &SPI2_GPIO_Config);
+	GPIO_Init(GPIOC, &Button_GPIO_Config);
 
 	/* 3- SPI */
 	SPI_Init(&SPI2_Handle);
@@ -63,4 +66,9 @@ static void Peripheral_Init(void)
 	/* 4- SPI2 interrupt (used by SPI_TransmitReceive_IT) */
 	NVIC_SetPriority(SPI2_IRQn, 5);
 	NVIC_EnableIRQ(SPI2_IRQn);
+
+	/* 5- Button interrupt (last, everything it uses is ready) */
+	EXTI_Init(&Button_EXTI_Config);
+	NVIC_SetPriority(EXTI15_10_IRQn, 6);
+	NVIC_EnableIRQ(EXTI15_10_IRQn);
 }

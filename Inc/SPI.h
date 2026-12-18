@@ -181,7 +181,7 @@ typedef enum
 }SPI_Status_t;
 
 
-typedef struct
+typedef struct SPI_Handle_s
 {
 	SPI_TypeDef_t *Instance;
 	SPI_InitTypeDef_t Init;
@@ -191,6 +191,10 @@ typedef struct
 	uint8_t *pRxData;			/*!< Next address to store, 0 : received data is discarded */
 	__IO uint16_t Remaining;	/*!< Number of bytes that are not received yet            */
 	__IO uint8_t Busy;			/*!< 1 : interrupt transfer is in progress                */
+
+	/* Selected in SPI_TransmitReceive_IT() according to the data size, called in SPI_IRQHandler() */
+	void (*TxISRFunction)(struct SPI_Handle_s *SPI_Handle);		/*!< TXE  : sends one frame */
+	void (*RxISRFunction)(struct SPI_Handle_s *SPI_Handle);		/*!< RXNE : reads one frame */
 
 }SPI_HandleTypeDef_t;
 

@@ -283,6 +283,73 @@ void SPI_ReceiveData(SPI_HandleTypeDef_t *SPI_Handle, uint8_t *pData, uint16_t s
 
 
 /**
+  * @brief  Helper functions of the interrupt transfer, called through TxISRFunction / RxISRFunction
+  *
+  * @note   SPI_TransmitHelper : writes one frame (dummy data if pTxData = 0), then turns TXEIE off.
+  *         SPI_ReceiveHelper  : reads one frame (discarded if pRxData = 0).
+  *
+  * @retval None
+  */
+static void SPI_TransmitHelper_8Bits(SPI_HandleTypeDef_t *SPI_Handle)
+{
+	uint8_t frame = (uint8_t)SPI_DUMMY_DATA;
+
+	if(SPI_Handle->pTxData != 0)
+	{
+		frame = *SPI_Handle->pTxData;
+		SPI_Handle->pTxData++;
+	}
+
+	CLEAR_BIT(SPI_Handle->Instance->CR2, SPI_CR2_TXEIE);		/* Wait for the answer first */
+	SPI_DR_8BIT(SPI_Handle->Instance) = frame;
+}
+
+
+static void SPI_TransmitHelper_16Bits(SPI_HandleTypeDef_t *SPI_Handle)
+{
+	uint16_t frame = SPI_DUMMY_DATA;
+
+	if(SPI_Handle->pTxData != 0)
+	{
+		frame = (uint16_t)(SPI_Handle->pTxData[0] | ((uint16_t)SPI_Handle->pTxData[1] << 8U));
+		SPI_Handle->pTxData += sizeof(uint16_t);
+	}
+
+	CLEAR_BIT(SPI_Handle->Instance->CR2, SPI_CR2_TXEIE);		/* Wait for the answer first */
+	SPI_DR_16BIT(SPI_Handle->Instance) = frame;
+}
+
+
+static void SPI_ReceiveHelper_8Bits(SPI_HandleTypeDef_t *SPI_Handle)
+{
+	uint8_t frame = SPI_DR_8BIT(SPI_Handle->Instance);			/* Reading DR clears RXNE */
+
+	if(SPI_Handle->pRxData != 0)
+	{
+		*SPI_Handle->pRxData = frame;
+		SPI_Handle->pRxData++;
+	}
+
+	SPI_Handle->Remaining -= sizeof(uint8_t);
+}
+
+
+static void SPI_ReceiveHelper_16Bits(SPI_HandleTypeDef_t *SPI_Handle)
+{
+	uint16_t frame = SPI_DR_16BIT(SPI_Handle->Instance);		/* Reading DR clears RXNE */
+
+	if(SPI_Handle->pRxData != 0)
+	{
+		SPI_Handle->pRxData[0] = (uint8_t)frame;				/* Low byte  */
+		SPI_Handle->pRxData[1] = (uint8_t)(frame >> 8U);		/* High byte */
+		SPI_Handle->pRxData += sizeof(uint16_t);
+	}
+
+	SPI_Handle->Remaining -= sizeof(uint16_t);
+}
+
+
+/**
   * @brief  SPI_TransmitReceive_IT, starts an interrupt transfer and returns immediately
   *
   * @param  SPI_Handle = Handle with the SPI instance and configuration    @ref SPI_HandleTypeDef_t
@@ -315,6 +382,18 @@ SPI_Status_t SPI_TransmitReceive_IT(SPI_HandleTypeDef_t *SPI_Handle, uint8_t *pT
 	SPI_Handle->Remaining = sizeOfData;
 	SPI_Handle->Busy      = 1;
 
+	/* 8-bit or 16-bit : decided once here, not in every interrupt */
+	if(SPI_Handle->Init.DataSize > SPI_DATASIZE_8BIT)
+	{
+		SPI_Handle->TxISRFunction = SPI_TransmitHelper_16Bits;
+		SPI_Handle->RxISRFunction = SPI_ReceiveHelper_16Bits;
+	}
+	else
+	{
+		SPI_Handle->TxISRFunction = SPI_TransmitHelper_8Bits;
+		SPI_Handle->RxISRFunction = SPI_ReceiveHelper_8Bits;
+	}
+
 	/* TXE is already 1 (Tx FIFO is empty), so the first interrupt comes immediately */
 	SET_BIT(SPI_Handle->Instance->CR2, SPI_CR2_TXEIE | SPI_CR2_RXNEIE);
 
@@ -339,25 +418,11 @@ SPI_Status_t SPI_TransmitReceive_IT(SPI_HandleTypeDef_t *SPI_Handle, uint8_t *pT
 void SPI_IRQHandler(SPI_HandleTypeDef_t *SPI_Handle)
 {
 	SPI_TypeDef_t *SPIx = SPI_Handle->Instance;
-	uint32_t is16Bit = (SPI_Handle->Init.DataSize > SPI_DATASIZE_8BIT);
-	uint16_t frame;
 
 	/* 1- RXNE : a frame was received */
 	if((READ_BIT(SPIx->CR2, SPI_CR2_RXNEIE) != 0U) && (READ_BIT(SPIx->SR, SPI_SR_RXNE) != 0U))
 	{
-		frame = is16Bit ? SPI_DR_16BIT(SPIx) : SPI_DR_8BIT(SPIx);		/* Reading DR clears RXNE */
-
-		if(SPI_Handle->pRxData != 0)
-		{
-			*SPI_Handle->pRxData++ = (uint8_t)frame;					/* Low byte  */
-
-			if(is16Bit)
-			{
-				*SPI_Handle->pRxData++ = (uint8_t)(frame >> 8U);		/* High byte */
-			}
-		}
-
-		SPI_Handle->Remaining -= (is16Bit ? 2U : 1U);
+		SPI_Handle->RxISRFunction(SPI_Handle);
 
 		if(SPI_Handle->Remaining > 0U)
 		{
@@ -373,27 +438,6 @@ void SPI_IRQHandler(SPI_HandleTypeDef_t *SPI_Handle)
 	/* 2- TXE : the next frame can be written */
 	if((READ_BIT(SPIx->CR2, SPI_CR2_TXEIE) != 0U) && (READ_BIT(SPIx->SR, SPI_SR_TXE) != 0U))
 	{
-		frame = SPI_DUMMY_DATA;
-
-		if(SPI_Handle->pTxData != 0)
-		{
-			frame = *SPI_Handle->pTxData++;								/* Low byte  */
-
-			if(is16Bit)
-			{
-				frame |= (uint16_t)(*SPI_Handle->pTxData++ << 8U);		/* High byte */
-			}
-		}
-
-		CLEAR_BIT(SPIx->CR2, SPI_CR2_TXEIE);							/* Wait for the answer first */
-
-		if(is16Bit)
-		{
-			SPI_DR_16BIT(SPIx) = frame;
-		}
-		else
-		{
-			SPI_DR_8BIT(SPIx) = (uint8_t)frame;
-		}
+		SPI_Handle->TxISRFunction(SPI_Handle);
 	}
 }

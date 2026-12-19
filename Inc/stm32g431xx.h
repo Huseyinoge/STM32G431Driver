@@ -318,6 +318,32 @@ typedef struct
 
 
 /*
+ *	USART (Universal Synchronous Asynchronous Receiver Transmitter) Peripheral Register Structure
+ *	Ref. : RM0440 Rev 9, Section 40.8 "USART registers", Table 379 "USART register map"
+ *
+ *	Used by USART1, USART2, USART3 and UART4 (UART4 has no synchronous mode).
+ *	Receive and transmit data have separate registers: RDR is read, TDR is written.
+ */
+
+typedef struct
+{
+	__IO uint32_t CR1;			/*!< USART control register 1                                            Address Offset = 0x00 */
+	__IO uint32_t CR2;			/*!< USART control register 2                                            Address Offset = 0x04 */
+	__IO uint32_t CR3;			/*!< USART control register 3                                            Address Offset = 0x08 */
+	__IO uint32_t BRR;			/*!< USART baud rate register                                            Address Offset = 0x0C */
+	__IO uint32_t GTPR;			/*!< USART guard time and prescaler register                             Address Offset = 0x10 */
+	__IO uint32_t RTOR;			/*!< USART receiver timeout register                                     Address Offset = 0x14 */
+	__IO uint32_t RQR;			/*!< USART request register                                              Address Offset = 0x18 */
+	__IO uint32_t ISR;			/*!< USART interrupt and status register                                 Address Offset = 0x1C */
+	__IO uint32_t ICR;			/*!< USART interrupt flag clear register (cleared by writing 1)          Address Offset = 0x20 */
+	__IO uint32_t RDR;			/*!< USART receive data register                                         Address Offset = 0x24 */
+	__IO uint32_t TDR;			/*!< USART transmit data register                                        Address Offset = 0x28 */
+	__IO uint32_t PRESC;		/*!< USART prescaler register                                            Address Offset = 0x2C */
+
+}USART_TypeDef_t;
+
+
+/*
  *	Interrupt Numbers (position in the vector table)
  *	Ref. : RM0440 Rev 9, Section 14 "NVIC", Table 100 "STM32G4 series vector table"
  *
@@ -442,6 +468,17 @@ typedef enum
 #define SPI3							((SPI_TypeDef_t *)(SPI3_BASE_ADDR))
 
 
+/*
+ *	USART / UART Peripheral Definitions
+ *
+ */
+
+#define USART1							((USART_TypeDef_t *)(USART1_BASE_ADDR))
+#define USART2							((USART_TypeDef_t *)(USART2_BASE_ADDR))
+#define USART3							((USART_TypeDef_t *)(USART3_BASE_ADDR))
+#define UART4							((USART_TypeDef_t *)(UART4_BASE_ADDR))
+
+
 
 /*
  *	Driver Headers (must stay at the end: they use the types defined above)
@@ -453,5 +490,6 @@ typedef enum
 #include "EXTI.h"
 #include "NVIC.h"
 #include "SPI.h"
+#include "UART.h"
 
 #endif /* STM32G431XX_H_ */

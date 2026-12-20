@@ -20,6 +20,7 @@
 #define STM32G431XX_H_
 
 #include <stdint.h>
+#include <stddef.h>
 
 #define __IO							volatile
 

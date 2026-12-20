@@ -131,6 +131,23 @@
 
 
 /*
+ *	RM0440 40.8.10 USARTx_ISR (FIFO mode disabled)
+ */
+
+#define USART_ISR_PE						(0x1U << 0U)			/*!< Parity error : the byte in RDR has a wrong parity bit */
+#define USART_ISR_RXNE						(0x1U << 5U)			/*!< Read data register not empty : RDR can be read */
+#define USART_ISR_TC						(0x1U << 6U)			/*!< Transmission complete : the last frame has left the line */
+#define USART_ISR_TXE						(0x1U << 7U)			/*!< Transmit data register empty : TDR can be written */
+
+
+/*
+ *	RM0440 40.8.11 USARTx_ICR : a flag is cleared by writing 1 to its bit
+ */
+
+#define USART_ICR_PECF						(0x1U << 0U)			/*!< Parity error clear flag : clears PE in ISR */
+
+
+/*
  *	UART / USART User Configuration Structure
  *
  */
@@ -168,20 +185,29 @@ typedef struct
 
 
 /*
+ *	UART Status (return value of the driver functions)
+ *
+ */
+
+typedef enum
+{
+	UART_OK				= 0x00U,		/*!< No error */
+	UART_ERROR_PARITY	= 0x01U			/*!< At least one byte was received with a wrong parity bit */
+
+}UART_Status_t;
+
+
+/*
  *	UART Driver Function Prototypes
  *
  */
 
 void UART_Init(UART_HandleTypeDef_t *UART_Handle);
 void UART_PeriphCmd(UART_HandleTypeDef_t *UART_Handle, FunctionalState_t stateOfUART);
+void UART_TransmitData(UART_HandleTypeDef_t *UART_Handle, uint8_t *pData, uint16_t sizeOfData);
+UART_Status_t UART_ReceiveData(UART_HandleTypeDef_t *UART_Handle, uint8_t *pBuffer, uint16_t sizeOfData);
 
 
-typedef struct
-{
-	USART_TypeDef_t *Instance;
-	UART_InitTypeDef_t Init;
-
-}UART_HandleTypeDef_T;
 
 
 #endif /* UART_H_ */

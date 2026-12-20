@@ -113,3 +113,187 @@ void UART_PeriphCmd(UART_HandleTypeDef_t *UART_Handle, FunctionalState_t stateOf
 		CLEAR_BIT(UART_Handle->Instance->CR1, USART_CR1_UE);
 	}
 }
+
+
+/**
+  * @brief  UART_TransmitData, sends data with the USART / UART (polling, blocking)
+  *
+  * @param  UART_Handle = Handle with the USART instance (USART1 ... USART3, UART4)     @ref UART_HandleTypeDef_t
+  * @param  pData       = Address of the data to send
+  * @param  sizeOfData  = Number of frames to send (bytes, or 16-bit values in 9-bit mode)
+  *
+  * @note   RM0440 40.5.5 "Character transmission procedure", steps 7 and 8
+  *         (steps 1 to 6 are done by UART_Init() and UART_PeriphCmd()).
+  *
+  *         The USART must be enabled with UART_PeriphCmd(UART_Handle, ENABLE) and
+  *         the mode must include TX (UART_MODE_TX or UART_MODE_TX_RX).
+  *
+  *         Data size :
+  *         - 7-bit or 8-bit data (with or without parity), or 8-bit data + parity :
+  *           one byte per frame, pData is a uint8_t array of sizeOfData bytes.
+  *         - 9-bit data without parity (UART_WORDLENGTH_9BIT + UART_PARITY_NONE) :
+  *           one 16-bit value per frame (bits 8:0 are sent), pData must point to a
+  *           uint16_t array of sizeOfData elements (cast it to (uint8_t *) when calling
+  *           the function).
+  *
+  *         Parity : the parity bit is computed and added by the hardware, it replaces the
+  *                  MSB of the data written to TDR (RM0440 "Parity generation in transmission").
+  *
+  *         Sequence :
+  *         For each byte : wait until TXE = 1 (TDR is empty), then write the byte to TDR.
+  *                         Writing TDR clears TXE.
+  *         At the end    : wait until TC = 1, the last frame has fully left the line.
+  *                         The USART can then be disabled without cutting the last byte.
+  *
+  * @retval None
+  */
+void UART_TransmitData(UART_HandleTypeDef_t *UART_Handle, uint8_t *pData, uint16_t sizeOfData)
+{
+	/* 1- Get the USART instance from the handle */
+	USART_TypeDef_t *UARTx = UART_Handle->Instance;
+	uint16_t *pdata16;
+
+	/* 2- While there are bytes to send :
+	 *    a) wait until TXE = 1 (TDR is empty)
+	 *    b) write the data to TDR
+	 *       (16-bit buffer in 9-bit mode without parity, byte buffer otherwise)
+	 *    c) move to the next place in the buffer
+	 *    d) decrease the number of frames left
+	 */
+	if((UART_Handle->Init.WordLength == UART_WORDLENGTH_9BIT) && (UART_Handle->Init.Parity == UART_PARITY_NONE))
+	{
+		pdata16 = (uint16_t *)pData;
+	}
+	else
+	{
+		pdata16 = NULL;
+	}
+
+	while(sizeOfData > 0U)
+	{
+		while(READ_BIT(UARTx->ISR, USART_ISR_TXE) == 0U);
+
+		if(pdata16 == NULL)
+		{
+			UARTx->TDR = *pData;
+			pData++;
+		}
+		else
+		{
+			UARTx->TDR = (uint16_t)(*pdata16 & 0x01FFU);
+			pdata16++;
+		}
+
+		sizeOfData--;
+	}
+
+	/* 3- Wait until TC = 1 (the last byte has left the line) */
+	while(READ_BIT(UARTx->ISR, USART_ISR_TC) == 0U);
+}
+
+
+/**
+  * @brief  UART_ReceiveData, receives data with the USART / UART (polling, blocking)
+  *
+  * @param  UART_Handle = Handle with the USART instance (USART1 ... USART3, UART4)     @ref UART_HandleTypeDef_t
+  * @param  pBuffer     = Address of the buffer the received data is written to
+  * @param  sizeOfData  = Number of frames to receive (bytes, or 16-bit values in 9-bit mode)
+  *
+  * @note   RM0440 40.5.6 "Character reception procedure"
+  *         (the configuration steps are done by UART_Init() and UART_PeriphCmd()).
+  *
+  *         The USART must be enabled with UART_PeriphCmd(UART_Handle, ENABLE) and
+  *         the mode must include RX (UART_MODE_RX or UART_MODE_TX_RX).
+  *
+  *         Data size :
+  *         - 7-bit or 8-bit data (with or without parity), or 8-bit data + parity :
+  *           one byte per frame, pBuffer is a uint8_t array of sizeOfData bytes.
+  *         - 9-bit data without parity (UART_WORDLENGTH_9BIT + UART_PARITY_NONE) :
+  *           one 16-bit value per frame, pBuffer must point to a uint16_t array of
+  *           sizeOfData elements (cast it to (uint8_t *) when calling the function).
+  *
+  *         Parity : the hardware checks the parity bit of each frame. If it is wrong, PE is
+  *                  set in ISR, it is cleared here by writing 1 to PECF in ICR. The byte is
+  *                  still stored and the reception goes on, UART_ERROR_PARITY is returned
+  *                  at the end. The parity bit is the MSB of RDR, it is removed with a mask.
+  *
+  *         Sequence :
+  *         For each byte : wait until RXNE = 1 (a byte is in RDR), then read RDR.
+  *                         Reading RDR clears RXNE.
+  *
+  *         RDR must be read before the next byte has fully arrived, otherwise the new byte
+  *         is lost and the overrun flag (ORE) is set.
+  *
+  *         The function does not return until sizeOfData bytes have been received:
+  *         if no data arrives, it waits forever.
+  *
+  * @retval UART_OK           = all bytes received without parity error
+  *         UART_ERROR_PARITY = at least one byte had a parity error     @ref UART_Status_t
+  */
+UART_Status_t UART_ReceiveData(UART_HandleTypeDef_t *UART_Handle, uint8_t *pBuffer, uint16_t sizeOfData)
+{
+	/* 1- Get the USART instance from the handle */
+	USART_TypeDef_t *UARTx = UART_Handle->Instance;
+	UART_Status_t status = UART_OK;
+	uint16_t *pBuffer16 = NULL;
+	uint16_t dataMask;
+
+	/* 2- Data mask : only the data bits are kept, the parity bit (MSB of RDR) is removed
+	 *    7-bit frame (UART_WORDLENGTH_7BIT) : 7 data bits, or 6 data bits + parity
+	 *    8-bit frame (UART_WORDLENGTH_8BIT) : 8 data bits, or 7 data bits + parity
+	 *    9-bit frame (UART_WORDLENGTH_9BIT) : 9 data bits, or 8 data bits + parity
+	 *
+	 *    9 data bits do not fit in a byte : the buffer is used as a uint16_t array
+	 */
+	if(UART_Handle->Init.WordLength == UART_WORDLENGTH_7BIT)
+	{
+		dataMask = (UART_Handle->Init.Parity == UART_PARITY_NONE) ? 0x07FU : 0x03FU;
+	}
+	else if(UART_Handle->Init.WordLength == UART_WORDLENGTH_8BIT)
+	{
+		dataMask = (UART_Handle->Init.Parity == UART_PARITY_NONE) ? 0x0FFU : 0x07FU;
+	}
+	else
+	{
+		dataMask = (UART_Handle->Init.Parity == UART_PARITY_NONE) ? 0x1FFU : 0x0FFU;
+
+		if(UART_Handle->Init.Parity == UART_PARITY_NONE)
+		{
+			pBuffer16 = (uint16_t *)pBuffer;
+		}
+	}
+
+	/* 3- While there are bytes to receive :
+	 *    a) wait until RXNE = 1 (a byte is in RDR)
+	 *    b) if PE = 1, clear it and remember the error
+	 *    c) read RDR, keep only the data bits and write them to the buffer
+	 *       (16-bit buffer in 9-bit mode without parity, byte buffer otherwise)
+	 *    d) move to the next place in the buffer
+	 *    e) decrease the number of bytes left
+	 */
+	while(sizeOfData > 0U)
+	{
+		while(READ_BIT(UARTx->ISR, USART_ISR_RXNE) == 0U);
+
+		if(READ_BIT(UARTx->ISR, USART_ISR_PE) != 0U)
+		{
+			UARTx->ICR = USART_ICR_PECF;
+			status = UART_ERROR_PARITY;
+		}
+
+		if(pBuffer16 == NULL)
+		{
+			*pBuffer = (uint8_t)(UARTx->RDR & dataMask);
+			pBuffer++;
+		}
+		else
+		{
+			*pBuffer16 = (uint16_t)(UARTx->RDR & dataMask);
+			pBuffer16++;
+		}
+
+		sizeOfData--;
+	}
+
+	return status;
+}

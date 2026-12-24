@@ -49,6 +49,60 @@ SPI_HandleTypeDef_t SPI2_Handle =
 
 
 /*
+ *	USART2 Pins : PA2 = TX, PA3 = RX (connected to the ST-LINK virtual COM port on the board)
+ *	USART2 is AF7 on these pins
+ */
+
+GPIO_InitTypeDef_t USART2_GPIO_Config =
+{
+	.pinNumber = GPIO_PIN_2 | GPIO_PIN_3,
+	.Mode      = GPIO_MODE_AF,
+	.Otype     = GPIO_OTYPE_PP,
+	.PuPd      = GPIO_PUPD_PULLUP,				/* The line is 1 when idle */
+	.Speed     = GPIO_SPEED_LOW,
+	.Alternate = GPIO_AF7
+};
+
+
+/*
+ *	USART2 TX copy : PB3 (AF7), only for the logic analyzer
+ *	PA2 and PA3 go only to the ST-LINK by default, they are not on the board connectors (UM2505 7.6.5).
+ *	PB3 = CN10 pin 31 / D3 : the same TX signal can be measured there.
+ */
+
+GPIO_InitTypeDef_t USART2_TxProbe_GPIO_Config =
+{
+	.pinNumber = GPIO_PIN_3,
+	.Mode      = GPIO_MODE_AF,
+	.Otype     = GPIO_OTYPE_PP,
+	.PuPd      = GPIO_PUPD_NOPULL,
+	.Speed     = GPIO_SPEED_LOW,
+	.Alternate = GPIO_AF7
+};
+
+
+/*
+ *	USART2 : asynchronous, 115200 baud, 8 data bits, no parity, 1 stop bit (8N1)
+ */
+
+UART_HandleTypeDef_t USART2_Handle =
+{
+	.Instance = USART2,
+	.Init =
+	{
+		.BaudRate      = 115200U,
+		.Mode          = UART_MODE_TX_RX,
+		.WordLength    = UART_WORDLENGTH_8BIT,
+		.Parity        = UART_PARITY_NONE,
+		.OverSampling  = UART_OVERSAMPLING_16,
+		.StopBits      = UART_STOPBITS_1,
+		.HwFlowControl = UART_HWCONTROL_NONE,
+		.ClockMode     = USART_CLOCK_DISABLE
+	}
+};
+
+
+/*
  *	Blue Button : PC13, 1 when pressed (pull-down is on the board)
  */
 

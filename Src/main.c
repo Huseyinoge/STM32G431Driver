@@ -34,11 +34,20 @@ static void Peripheral_Init(void);
 
 int main(void)
 {
+	uint8_t startMessage[] = "UART echo test\r\n";
+	uint8_t rxByte;
+
 	Peripheral_Init();
+
+	UART_TransmitData(&USART2_Handle, startMessage, sizeof(startMessage) - 1U);		/* -1 : the '\0' is not sent */
 
 	for(;;)
 	{
-
+		/* Send every received byte back to the PC */
+		if(UART_ReceiveData(&USART2_Handle, &rxByte, 1U) == UART_OK)
+		{
+			UART_TransmitData(&USART2_Handle, &rxByte, 1U);
+		}
 	}
 }
 
@@ -50,14 +59,18 @@ int main(void)
 static void Peripheral_Init(void)
 {
 	/* 1- Clocks (must be enabled before the init functions) */
+	RCC_GPIOA_CLK_ENABLE();
 	RCC_GPIOB_CLK_ENABLE();
 	RCC_GPIOC_CLK_ENABLE();
 	RCC_SPI2_CLK_ENABLE();
+	RCC_USART2_CLK_ENABLE();
 	RCC_SYSCFG_CLK_ENABLE();
 
 	/* 2- GPIO */
 	GPIO_Init(GPIOB, &SPI2_GPIO_Config);
 	GPIO_Init(GPIOC, &Button_GPIO_Config);
+	GPIO_Init(GPIOA, &USART2_GPIO_Config);
+	GPIO_Init(GPIOB, &USART2_TxProbe_GPIO_Config);
 
 	/* 3- SPI */
 	SPI_Init(&SPI2_Handle);
@@ -67,7 +80,11 @@ static void Peripheral_Init(void)
 	NVIC_SetPriority(SPI2_IRQn, 5);
 	NVIC_EnableIRQ(SPI2_IRQn);
 
-	/* 5- Button interrupt (last, everything it uses is ready) */
+	/* 5- USART2 (ST-LINK virtual COM port) */
+	UART_Init(&USART2_Handle);
+	UART_PeriphCmd(&USART2_Handle, ENABLE);
+
+	/* 6- Button interrupt (last, everything it uses is ready) */
 	EXTI_Init(&Button_EXTI_Config);
 	NVIC_SetPriority(EXTI15_10_IRQn, 6);
 	NVIC_EnableIRQ(EXTI15_10_IRQn);

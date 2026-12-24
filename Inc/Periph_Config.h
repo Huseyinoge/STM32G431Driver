@@ -17,6 +17,10 @@
 extern GPIO_InitTypeDef_t  SPI2_GPIO_Config;		/*!< PB13 = SCK, PB14 = MISO, PB15 = MOSI */
 extern SPI_HandleTypeDef_t SPI2_Handle;				/*!< SPI2 master                          */
 
+extern GPIO_InitTypeDef_t   USART2_GPIO_Config;		/*!< PA2 = TX, PA3 = RX                   */
+extern GPIO_InitTypeDef_t   USART2_TxProbe_GPIO_Config;	/*!< PB3 = copy of TX for the logic analyzer */
+extern UART_HandleTypeDef_t USART2_Handle;			/*!< USART2, 115200 8N1                   */
+
 extern GPIO_InitTypeDef_t  Button_GPIO_Config;		/*!< PC13 = blue button                   */
 extern EXTI_InitTypeDef_t  Button_EXTI_Config;		/*!< EXTI13, rising edge                  */
 

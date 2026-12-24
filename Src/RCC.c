@@ -13,6 +13,14 @@
  */
 
 
+/*
+ *	Prescaler tables : the index is the value of the bit field in RCC_CFGR, the element is the division factor
+ *	RM0440 7.4.3 RCC_CFGR : HPRE[3:0] (there is no /32), PPRE1[2:0] and PPRE2[2:0]
+ */
+static const uint16_t AHB_PrescalerTable[16] = {1U, 1U, 1U, 1U, 1U, 1U, 1U, 1U, 2U, 4U, 8U, 16U, 64U, 128U, 256U, 512U};
+static const uint8_t  APB_PrescalerTable[8]  = {1U, 1U, 1U, 1U, 2U, 4U, 8U, 16U};
+
+
 /**
   * @brief  RCC_GetSysClockFreq, returns the system clock (SYSCLK) frequency
   *
@@ -57,40 +65,15 @@ uint32_t RCC_GetSysClockFreq(void)
 /**
   * @brief  RCC_GetHCLKFreq, returns the AHB clock (HCLK) frequency
   *
-  * @note   RM0440 7.4.3 RCC_CFGR : HPRE, 0xxx = /1, 1000 = /2 ... 1111 = /512 (there is no /32)
+  * @note   HCLK = SYSCLK / AHB prescaler (HPRE)
   *
   * @retval HCLK frequency in Hz
   */
 uint32_t RCC_GetHCLKFreq(void)
 {
-	static const uint16_t ahbDivider[8] = {2U, 4U, 8U, 16U, 64U, 128U, 256U, 512U};
 	uint32_t hpre = (RCC->CFGR >> RCC_CFGR_HPRE_Pos) & 0xFU;
 
-	if(hpre < 8U)
-	{
-		return RCC_GetSysClockFreq();
-	}
-
-	return RCC_GetSysClockFreq() / ahbDivider[hpre - 8U];
-}
-
-
-/**
-  * @brief  RCC_GetAPBDivider, converts a PPRE1 / PPRE2 field to the division factor
-  *
-  * @note   Used only inside this file.
-  *         RM0440 7.4.3 RCC_CFGR : 0xx = /1, 100 = /2, 101 = /4, 110 = /8, 111 = /16
-  *
-  * @retval Division factor (1, 2, 4, 8 or 16)
-  */
-static uint32_t RCC_GetAPBDivider(uint32_t ppre)
-{
-	if(ppre < 4U)
-	{
-		return 1U;
-	}
-
-	return 2U << (ppre - 4U);
+	return RCC_GetSysClockFreq() / AHB_PrescalerTable[hpre];
 }
 
 
@@ -103,7 +86,9 @@ static uint32_t RCC_GetAPBDivider(uint32_t ppre)
   */
 uint32_t RCC_GetPCLK1Freq(void)
 {
-	return RCC_GetHCLKFreq() / RCC_GetAPBDivider((RCC->CFGR >> RCC_CFGR_PPRE1_Pos) & 0x7U);
+	uint32_t ppre1 = (RCC->CFGR >> RCC_CFGR_PPRE1_Pos) & 0x7U;
+
+	return RCC_GetHCLKFreq() / APB_PrescalerTable[ppre1];
 }
 
 
@@ -116,5 +101,7 @@ uint32_t RCC_GetPCLK1Freq(void)
   */
 uint32_t RCC_GetPCLK2Freq(void)
 {
-	return RCC_GetHCLKFreq() / RCC_GetAPBDivider((RCC->CFGR >> RCC_CFGR_PPRE2_Pos) & 0x7U);
+	uint32_t ppre2 = (RCC->CFGR >> RCC_CFGR_PPRE2_Pos) & 0x7U;
+
+	return RCC_GetHCLKFreq() / APB_PrescalerTable[ppre2];
 }

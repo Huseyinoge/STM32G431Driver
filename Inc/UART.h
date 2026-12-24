@@ -114,15 +114,6 @@
 
 
 /*
- *	USART Clock Frequency, used for the baud rate calculation
- *	After reset : HSI16 (16 MHz), APB prescalers = 1, RCC_CCIPR selects PCLK for all USARTs.
- *	Must be changed if the system clock is changed.
- */
-
-#define UART_CLOCK_FREQ						(16000000UL)
-
-
-/*
  *	USARTx Register Bit Definitions (used inside the driver)
  *	RM0440 40.8.2 USARTx_CR1
  */

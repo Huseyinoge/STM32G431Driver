@@ -184,4 +184,46 @@
 
 
 
+/*
+ *	Clock Source Frequencies (Hz)
+ *	HSI16 is inside the MCU, HSE is the 24 MHz crystal on the NUCLEO-G431RB board
+ */
+
+#define RCC_HSI16_FREQ						(16000000UL)
+#define RCC_HSE_FREQ						(24000000UL)
+
+
+/*
+ *	RCC Clock Configuration Bit Definitions (used by the RCC_Get...Freq() functions)
+ *	RM0440 7.4.3 RCC_CFGR    : SWS = bits 3:2, HPRE = bits 7:4, PPRE1 = bits 10:8, PPRE2 = bits 13:11
+ *	RM0440 7.4.4 RCC_PLLCFGR : PLLSRC = bits 1:0, PLLM = bits 7:4, PLLN = bits 14:8, PLLR = bits 26:25
+ */
+
+#define RCC_CFGR_SWS_Pos					(2U)
+#define RCC_CFGR_HPRE_Pos					(4U)
+#define RCC_CFGR_PPRE1_Pos					(8U)
+#define RCC_CFGR_PPRE2_Pos					(11U)
+
+#define RCC_CFGR_SWS_HSE					(0x2U)					/*!< HSE is the system clock */
+#define RCC_CFGR_SWS_PLL					(0x3U)					/*!< PLL is the system clock */
+
+#define RCC_PLLCFGR_PLLSRC_Pos				(0U)
+#define RCC_PLLCFGR_PLLM_Pos				(4U)
+#define RCC_PLLCFGR_PLLN_Pos				(8U)
+#define RCC_PLLCFGR_PLLR_Pos				(25U)
+
+#define RCC_PLLCFGR_PLLSRC_HSE				(0x3U)					/*!< HSE is the PLL input */
+
+
+/*
+ *	RCC Function Prototypes
+ *
+ */
+
+uint32_t RCC_GetSysClockFreq(void);
+uint32_t RCC_GetHCLKFreq(void);
+uint32_t RCC_GetPCLK1Freq(void);
+uint32_t RCC_GetPCLK2Freq(void);
+
+
 #endif /* RCC_H_ */

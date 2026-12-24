@@ -41,6 +41,26 @@ static uint32_t UART_CalculateBRR(uint32_t clock, uint32_t baudRate, uint32_t ov
 
 
 /**
+  * @brief  UART_GetClock, returns the clock frequency of the USART / UART
+  *
+  * @note   Used only inside this file.
+  *         USART1 is on APB2 (PCLK2), USART2, USART3 and UART4 are on APB1 (PCLK1).
+  *         RCC_CCIPR is not read : it must keep its reset value (PCLK selected for all USARTs).
+  *
+  * @retval Clock frequency in Hz
+  */
+static uint32_t UART_GetClock(USART_TypeDef_t *UARTx)
+{
+	if(UARTx == USART1)
+	{
+		return RCC_GetPCLK2Freq();
+	}
+
+	return RCC_GetPCLK1Freq();
+}
+
+
+/**
   * @brief  UART_Init, configures the USART / UART peripheral with the values in the handle
   *
   * @param  UART_Handle = Handle with the USART instance (USART1 ... USART3, UART4) and the
@@ -53,6 +73,9 @@ static uint32_t UART_CalculateBRR(uint32_t clock, uint32_t baudRate, uint32_t ov
   *         BaudRate : USARTDIV must be between 16 and 65535 (RM0440 40.5.7).
   *                    With a 16 MHz clock the maximum is 1 Mbit/s (oversampling by 16) or
   *                    2 Mbit/s (oversampling by 8). BaudRate must not be 0.
+  *
+  *         The baud rate is calculated with the clock at the time of the call : if the system
+  *         clock or the APB prescaler is changed later, UART_Init() must be called again.
   *
   *         The USART stays disabled at the end: enable it with
   *         UART_PeriphCmd(UART_Handle, ENABLE).
@@ -81,7 +104,7 @@ void UART_Init(UART_HandleTypeDef_t *UART_Handle)
 	UARTx->CR3 = tempCR3;
 
 	/* 4- BRR : baud rate */
-	UARTx->BRR = UART_CalculateBRR(UART_CLOCK_FREQ, config->BaudRate, config->OverSampling);
+	UARTx->BRR = UART_CalculateBRR(UART_GetClock(UARTx), config->BaudRate, config->OverSampling);
 
 	/* 5- CR1 : mode, word length, parity, oversampling (last, TE and RE are in this register) */
 	UARTx->CR1 = tempCR1;

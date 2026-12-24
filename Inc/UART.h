@@ -119,6 +119,8 @@
  */
 
 #define USART_CR1_UE						(0x1U << 0U)			/*!< USART enable */
+#define USART_CR1_TCIE						(0x1U << 6U)			/*!< TC interrupt enable */
+#define USART_CR1_TXEIE						(0x1U << 7U)			/*!< TXE interrupt enable */
 
 
 /*
@@ -172,6 +174,11 @@ typedef struct
 	USART_TypeDef_t *Instance;		/*!< USART1, USART2, USART3 or UART4                        */
 	UART_InitTypeDef_t Init;		/*!< User configuration           @ref UART_InitTypeDef_t   */
 
+	/* Interrupt transmission (filled by the driver, must not be changed by the user) */
+	uint8_t *pTxData;				/*!< Address of the next data to send                       */
+	__IO uint16_t TxRemaining;		/*!< Number of frames left                                  */
+	__IO uint8_t TxBusy;			/*!< 1 : a transmission is in progress                      */
+
 }UART_HandleTypeDef_t;
 
 
@@ -183,7 +190,8 @@ typedef struct
 typedef enum
 {
 	UART_OK				= 0x00U,		/*!< No error */
-	UART_ERROR_PARITY	= 0x01U			/*!< At least one byte was received with a wrong parity bit */
+	UART_ERROR_PARITY	= 0x01U,		/*!< At least one byte was received with a wrong parity bit */
+	UART_BUSY			= 0x02U			/*!< The previous interrupt transmission is not finished */
 
 }UART_Status_t;
 
@@ -197,6 +205,7 @@ void UART_Init(UART_HandleTypeDef_t *UART_Handle);
 void UART_PeriphCmd(UART_HandleTypeDef_t *UART_Handle, FunctionalState_t stateOfUART);
 void UART_TransmitData(UART_HandleTypeDef_t *UART_Handle, uint8_t *pData, uint16_t sizeOfData);
 UART_Status_t UART_ReceiveData(UART_HandleTypeDef_t *UART_Handle, uint8_t *pBuffer, uint16_t sizeOfData);
+UART_Status_t UART_TransmitData_IT(UART_HandleTypeDef_t *UART_Handle, uint8_t *pData, uint16_t sizeOfData);
 
 
 

@@ -320,3 +320,41 @@ UART_Status_t UART_ReceiveData(UART_HandleTypeDef_t *UART_Handle, uint8_t *pBuff
 
 	return status;
 }
+
+
+/**
+  * @brief  UART_TransmitData_IT, starts an interrupt transmission and returns immediately
+  *
+  * @param  UART_Handle = Handle with the USART instance (USART1 ... USART3, UART4)     @ref UART_HandleTypeDef_t
+  * @param  pData       = Address of the data to send
+  * @param  sizeOfData  = Number of frames to send (bytes, or 16-bit values in 9-bit mode)
+  *
+  * @note   No data is written to TDR here, the data is sent in the interrupt.
+  *
+  *         The transmission is finished when UART_Handle->TxBusy = 0. Until then the data must
+  *         stay valid and UART_TransmitData() must not be called with the same USART.
+  *
+  * @retval UART_OK   = transmission started (or sizeOfData = 0, nothing to send)
+  *         UART_BUSY = the previous interrupt transmission is not finished     @ref UART_Status_t
+  */
+UART_Status_t UART_TransmitData_IT(UART_HandleTypeDef_t *UART_Handle, uint8_t *pData, uint16_t sizeOfData)
+{
+	if(UART_Handle->TxBusy != 0U)
+	{
+		return UART_BUSY;
+	}
+
+	if(sizeOfData == 0U)
+	{
+		return UART_OK;
+	}
+
+	UART_Handle->pTxData     = pData;
+	UART_Handle->TxRemaining = sizeOfData;
+	UART_Handle->TxBusy      = 1U;
+
+	/* Last : TXE is already 1 (TDR is empty), so the first interrupt comes immediately */
+	SET_BIT(UART_Handle->Instance->CR1, USART_CR1_TXEIE);
+
+	return UART_OK;
+}

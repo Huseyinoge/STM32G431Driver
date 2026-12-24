@@ -65,23 +65,6 @@ GPIO_InitTypeDef_t USART2_GPIO_Config =
 
 
 /*
- *	USART2 TX copy : PB3 (AF7), only for the logic analyzer
- *	PA2 and PA3 go only to the ST-LINK by default, they are not on the board connectors (UM2505 7.6.5).
- *	PB3 = CN10 pin 31 / D3 : the same TX signal can be measured there.
- */
-
-GPIO_InitTypeDef_t USART2_TxProbe_GPIO_Config =
-{
-	.pinNumber = GPIO_PIN_3,
-	.Mode      = GPIO_MODE_AF,
-	.Otype     = GPIO_OTYPE_PP,
-	.PuPd      = GPIO_PUPD_NOPULL,
-	.Speed     = GPIO_SPEED_LOW,
-	.Alternate = GPIO_AF7
-};
-
-
-/*
  *	USART2 : asynchronous, 115200 baud, 8 data bits, no parity, 1 stop bit (8N1)
  */
 

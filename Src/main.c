@@ -34,20 +34,11 @@ static void Peripheral_Init(void);
 
 int main(void)
 {
-	uint8_t startMessage[] = "UART echo test\r\n";
-	uint8_t rxByte;
-
 	Peripheral_Init();
-
-	UART_TransmitData(&USART2_Handle, startMessage, sizeof(startMessage) - 1U);		/* -1 : the '\0' is not sent */
 
 	for(;;)
 	{
-		/* Send every received byte back to the PC */
-		if(UART_ReceiveData(&USART2_Handle, &rxByte, 1U) == UART_OK)
-		{
-			UART_TransmitData(&USART2_Handle, &rxByte, 1U);
-		}
+
 	}
 }
 
@@ -70,7 +61,6 @@ static void Peripheral_Init(void)
 	GPIO_Init(GPIOB, &SPI2_GPIO_Config);
 	GPIO_Init(GPIOC, &Button_GPIO_Config);
 	GPIO_Init(GPIOA, &USART2_GPIO_Config);
-	GPIO_Init(GPIOB, &USART2_TxProbe_GPIO_Config);
 
 	/* 3- SPI */
 	SPI_Init(&SPI2_Handle);

@@ -41,6 +41,31 @@ static uint32_t UART_CalculateBRR(uint32_t clock, uint32_t baudRate, uint32_t ov
 
 
 /**
+  * @brief  Helper functions of the interrupt transmission, called through TxISR_Function
+  *
+  * @note   Used only inside this file. Each call writes one frame to TDR (writing clears TXE).
+  *         UART_SendWith_IT       : byte buffer
+  *         UART_SendWith_IT_9Bits : 16-bit buffer, 9-bit data without parity
+  *
+  * @retval None
+  */
+static void UART_SendWith_IT(UART_HandleTypeDef_t *UART_Handle)
+{
+	UART_Handle->Instance->TDR = *UART_Handle->pTxData;
+	UART_Handle->pTxData++;
+	UART_Handle->TxRemaining--;
+}
+
+
+static void UART_SendWith_IT_9Bits(UART_HandleTypeDef_t *UART_Handle)
+{
+	UART_Handle->Instance->TDR = (uint16_t)(*(uint16_t *)UART_Handle->pTxData & 0x01FFU);
+	UART_Handle->pTxData += sizeof(uint16_t);
+	UART_Handle->TxRemaining--;
+}
+
+
+/**
   * @brief  UART_GetClock, returns the clock frequency of the USART / UART
   *
   * @note   Used only inside this file.
@@ -353,8 +378,57 @@ UART_Status_t UART_TransmitData_IT(UART_HandleTypeDef_t *UART_Handle, uint8_t *p
 	UART_Handle->TxRemaining = sizeOfData;
 	UART_Handle->TxBusy      = 1U;
 
+	/* Byte or 9-bit data : decided once here, not in every interrupt */
+	if((UART_Handle->Init.WordLength == UART_WORDLENGTH_9BIT) && (UART_Handle->Init.Parity == UART_PARITY_NONE))
+	{
+		UART_Handle->TxISR_Function = UART_SendWith_IT_9Bits;
+	}
+	else
+	{
+		UART_Handle->TxISR_Function = UART_SendWith_IT;
+	}
+
 	/* Last : TXE is already 1 (TDR is empty), so the first interrupt comes immediately */
 	SET_BIT(UART_Handle->Instance->CR1, USART_CR1_TXEIE);
 
 	return UART_OK;
+}
+
+
+/**
+  * @brief  UART_IRQHandler, handles the TXE and TC interrupts of the transmission started with
+  *         UART_TransmitData_IT()
+  *
+  * @param  UART_Handle = Handle of the USART that generated the interrupt     @ref UART_HandleTypeDef_t
+  *
+  * @note   Must be called from USART1_IRQHandler(), USART2_IRQHandler(), USART3_IRQHandler() or
+  *         UART4_IRQHandler().
+  *
+  *         TXE : writes one frame. After the last one TXEIE is turned off (TXE stays 1 while TDR
+  *               is empty, the interrupt would come forever) and TCIE is turned on.
+  *         TC  : the last frame has left the line, the transmission is finished (TxBusy = 0).
+  *
+  * @retval None
+  */
+void UART_IRQHandler(UART_HandleTypeDef_t *UART_Handle)
+{
+	USART_TypeDef_t *UARTx = UART_Handle->Instance;
+
+	/* 1- TXE : TDR is empty, write the next frame */
+	if((READ_BIT(UARTx->CR1, USART_CR1_TXEIE) != 0U) && (READ_BIT(UARTx->ISR, USART_ISR_TXE) != 0U))
+	{
+		UART_Handle->TxISR_Function(UART_Handle);
+
+		if(UART_Handle->TxRemaining == 0U)
+		{
+			CLEAR_BIT(UARTx->CR1, USART_CR1_TXEIE);			/* No more data to write */
+			SET_BIT(UARTx->CR1, USART_CR1_TCIE);			/* Wait for the last frame */
+		}
+	}
+	/* 2- TC : the last frame has left the line */
+	else if((READ_BIT(UARTx->CR1, USART_CR1_TCIE) != 0U) && (READ_BIT(UARTx->ISR, USART_ISR_TC) != 0U))
+	{
+		CLEAR_BIT(UARTx->CR1, USART_CR1_TCIE);
+		UART_Handle->TxBusy = 0U;							/* Ready for the next transmission (last) */
+	}
 }

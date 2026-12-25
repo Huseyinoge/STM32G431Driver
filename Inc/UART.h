@@ -169,7 +169,7 @@ typedef struct
  *
  */
 
-typedef struct
+typedef struct __USART_HandleTypedef_t
 {
 	USART_TypeDef_t *Instance;		/*!< USART1, USART2, USART3 or UART4                        */
 	UART_InitTypeDef_t Init;		/*!< User configuration           @ref UART_InitTypeDef_t   */
@@ -178,6 +178,7 @@ typedef struct
 	uint8_t *pTxData;				/*!< Address of the next data to send                       */
 	__IO uint16_t TxRemaining;		/*!< Number of frames left                                  */
 	__IO uint8_t TxBusy;			/*!< 1 : a transmission is in progress                      */
+	void (*TxISR_Function)(struct __USART_HandleTypedef_t *UART_Handle);	/*!< Writes one frame to TDR */
 
 }UART_HandleTypeDef_t;
 
@@ -206,6 +207,8 @@ void UART_PeriphCmd(UART_HandleTypeDef_t *UART_Handle, FunctionalState_t stateOf
 void UART_TransmitData(UART_HandleTypeDef_t *UART_Handle, uint8_t *pData, uint16_t sizeOfData);
 UART_Status_t UART_ReceiveData(UART_HandleTypeDef_t *UART_Handle, uint8_t *pBuffer, uint16_t sizeOfData);
 UART_Status_t UART_TransmitData_IT(UART_HandleTypeDef_t *UART_Handle, uint8_t *pData, uint16_t sizeOfData);
+void UART_IRQHandler(UART_HandleTypeDef_t *UART_Handle);
+
 
 
 

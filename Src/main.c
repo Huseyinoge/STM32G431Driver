@@ -74,7 +74,11 @@ static void Peripheral_Init(void)
 	UART_Init(&USART2_Handle);
 	UART_PeriphCmd(&USART2_Handle, ENABLE);
 
-	/* 6- Button interrupt (last, everything it uses is ready) */
+	/* 6- USART2 interrupt (used by UART_TransmitData_IT) */
+	NVIC_SetPriority(USART2_IRQn, 5);
+	NVIC_EnableIRQ(USART2_IRQn);
+
+	/* 7- Button interrupt (last, everything it uses is ready) */
 	EXTI_Init(&Button_EXTI_Config);
 	NVIC_SetPriority(EXTI15_10_IRQn, 6);
 	NVIC_EnableIRQ(EXTI15_10_IRQn);

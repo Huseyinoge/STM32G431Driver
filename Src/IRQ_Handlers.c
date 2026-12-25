@@ -40,3 +40,11 @@ void SPI2_IRQHandler(void)
 {
 	SPI_IRQHandler(&SPI2_Handle);
 }
+
+/*
+ *	@brief  USART2 interrupt handler, called by the CPU when TXE or TC generates an interrupt
+ */
+void USART2_IRQHandler(void)
+{
+	UART_IRQHandler(&USART2_Handle);
+}

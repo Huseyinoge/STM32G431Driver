@@ -345,6 +345,31 @@ typedef struct
 
 
 /*
+ *	I2C (Inter-Integrated Circuit) Peripheral Register Structure
+ *	Ref. : RM0440 Rev 9, "I2C registers", "I2C register map"
+ *
+ *	Used by I2C1, I2C2 and I2C3.
+ *	Receive and transmit data have separate registers: RXDR is read, TXDR is written.
+ */
+
+typedef struct
+{
+	__IO uint32_t CR1;			/*!< I2C control register 1                                                  Address Offset = 0x00 */
+	__IO uint32_t CR2;			/*!< I2C control register 2 (slave address, byte count, START / STOP)        Address Offset = 0x04 */
+	__IO uint32_t OAR1;			/*!< I2C own address 1 register                                              Address Offset = 0x08 */
+	__IO uint32_t OAR2;			/*!< I2C own address 2 register                                              Address Offset = 0x0C */
+	__IO uint32_t TIMINGR;		/*!< I2C timing register (SCL speed)                                         Address Offset = 0x10 */
+	__IO uint32_t TIMEOUTR;		/*!< I2C timeout register                                                    Address Offset = 0x14 */
+	__IO uint32_t ISR;			/*!< I2C interrupt and status register                                       Address Offset = 0x18 */
+	__IO uint32_t ICR;			/*!< I2C interrupt flag clear register (cleared by writing 1)                Address Offset = 0x1C */
+	__IO uint32_t PECR;			/*!< I2C packet error checking register                                      Address Offset = 0x20 */
+	__IO uint32_t RXDR;			/*!< I2C receive data register                                               Address Offset = 0x24 */
+	__IO uint32_t TXDR;			/*!< I2C transmit data register                                              Address Offset = 0x28 */
+
+}I2C_TypeDef_t;
+
+
+/*
  *	Interrupt Numbers (position in the vector table)
  *	Ref. : RM0440 Rev 9, Section 14 "NVIC", Table 100 "STM32G4 series vector table"
  *
@@ -478,6 +503,16 @@ typedef enum
 #define USART2							((USART_TypeDef_t *)(USART2_BASE_ADDR))
 #define USART3							((USART_TypeDef_t *)(USART3_BASE_ADDR))
 #define UART4							((USART_TypeDef_t *)(UART4_BASE_ADDR))
+
+
+/*
+ *	I2C Peripheral Definitions
+ *
+ */
+
+#define I2C1							((I2C_TypeDef_t *)(I2C1_BASE_ADDR))
+#define I2C2							((I2C_TypeDef_t *)(I2C2_BASE_ADDR))
+#define I2C3							((I2C_TypeDef_t *)(I2C3_BASE_ADDR))
 
 
 
